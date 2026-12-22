@@ -1,0 +1,114 @@
+{
+    "name": "jul6art/doctrine-mcp",
+    "type": "symfony-bundle",
+    "description": "Read-only MCP server that explains the Doctrine model of a Symfony application to coding agents",
+    "keywords": [
+        "symfony",
+        "doctrine",
+        "mcp",
+        "mcp-server",
+        "ai",
+        "ai-mate",
+        "dev"
+    ],
+    "homepage": "https://github.com/jul6art/doctrine-mcp",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Jul6Art",
+            "email": "admin@devinthehood.com",
+            "homepage": "https://devinthehood.com/"
+        }
+    ],
+    "require": {
+        "php": "^8.4",
+        "composer-runtime-api": "^2.2",
+        "doctrine/dbal": "^4.5",
+        "doctrine/doctrine-bundle": "^3.0",
+        "doctrine/orm": "^3.4.1",
+        "mcp/sdk": "^0.9 || ^0.10",
+        "symfony/config": "^7.4 || ^8.0",
+        "symfony/console": "^7.4 || ^8.0",
+        "symfony/dependency-injection": "^7.4 || ^8.0",
+        "symfony/framework-bundle": "^7.4 || ^8.0",
+        "symfony/http-kernel": "^7.4 || ^8.0",
+        "symfony/process": "^7.4 || ^8.0",
+        "symfony/yaml": "^7.4 || ^8.0"
+    },
+    "require-dev": {
+        "api-platform/doctrine-orm": "^4.3.22",
+        "api-platform/symfony": "^4.3.22",
+        "doctrine/doctrine-migrations-bundle": "^3.4 || ^4.0",
+        "doctrine/migrations": "^3.9",
+        "friendsofphp/php-cs-fixer": "^3.95.27",
+        "jul6art/audit-bundle": "^3.3",
+        "jul6art/core-bundle": "^3.17",
+        "jul6art/devtools": "^3.13",
+        "jul6art/push-bundle": "^3.9",
+        "phpstan/extension-installer": "^1.4.3",
+        "phpstan/phpstan": "^2.3.4",
+        "phpstan/phpstan-phpunit": "^2.1.1",
+        "phpstan/phpstan-symfony": "^2.1.1",
+        "phpunit/phpunit": "^13.4.5",
+        "rector/rector": "^2.9.6",
+        "symfony/ai-mate": "^0.15 || ^1.0@beta"
+    },
+    "suggest": {
+        "doctrine/doctrine-migrations-bundle": "Adds the pending_migrations tool",
+        "symfony/ai-mate": "Offers the same tools to any coding agent through vendor/bin/mate",
+        "api-platform/symfony": "Adds the exposed operations and filters to an entity",
+        "jul6art/core-bundle": "Marks the encrypted fields, the soft-deleted entities and the purge rules",
+        "jul6art/audit-bundle": "Marks the audited entities, and warns that bulk updates leave no audit trail",
+        "jul6art/push-bundle": "Marks the entities broadcast in real time",
+        "jul6art/devtools": "Adds the workflows that reach an entity"
+    },
+    "autoload": {
+        "psr-4": {
+            "Jul6Art\\DoctrineMcp\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Jul6Art\\DoctrineMcp\\Tests\\": "tests/"
+        }
+    },
+    "bin": [
+        "bin/doctrine-mcp"
+    ],
+    "config": {
+        "allow-plugins": {
+            "php-http/discovery": false,
+            "phpstan/extension-installer": true,
+            "symfony/ai-mate-composer-plugin": false
+        },
+        "sort-packages": true
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-master": "1.x-dev"
+        },
+        "ai-mate": {
+            "scan-dirs": [
+                "src/Bridge/Mate"
+            ],
+            "includes": [
+                "src/Bridge/Mate/config.php"
+            ],
+            "instructions": "INSTRUCTIONS.md"
+        }
+    },
+    "scripts": {
+        "cs": "php-cs-fixer fix",
+        "cs-check": "php-cs-fixer fix --dry-run --diff",
+        "phpstan": "phpstan analyse --memory-limit=1G",
+        "rector": "rector process",
+        "rector-check": "rector process --dry-run",
+        "test": "phpunit",
+        "qa": [
+            "@cs-check",
+            "@rector-check",
+            "@phpstan",
+            "@test"
+        ]
+    }
+}

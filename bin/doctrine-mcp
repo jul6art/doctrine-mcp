@@ -1,0 +1,22 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use Composer\InstalledVersions;
+use Jul6Art\DoctrineMcp\Mcp\InstallCommand;
+use Jul6Art\DoctrineMcp\Mcp\ServeCommand;
+use Symfony\Component\Console\Application;
+
+// The standard output belongs to the protocol: a deprecation printed there would break it.
+ini_set('display_errors', 'stderr');
+
+// Set by the proxy of Composer. The other path is a clone of this repository.
+require $GLOBALS['_composer_autoload_path'] ?? __DIR__.'/../vendor/autoload.php';
+
+// This process never boots the application: it only knows where it is.
+$directory = realpath(InstalledVersions::getRootPackage()['install_path']) ?: (string) getcwd();
+
+$application = new Application('doctrine-mcp', InstalledVersions::getPrettyVersion('jul6art/doctrine-mcp') ?? 'dev');
+$application->addCommands([new ServeCommand($directory), new InstallCommand($directory)]);
+$application->run();

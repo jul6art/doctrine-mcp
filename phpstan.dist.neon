@@ -1,0 +1,23 @@
+parameters:
+    level: max
+    phpVersion:
+        min: 80400
+        max: 80699
+    paths:
+        - bin/doctrine-mcp
+        - src
+        - tests
+        - rector.php
+    treatPhpDocTypesAsCertain: false
+
+    # Level max, and no baseline.
+    excludePaths:
+        # It extends a class that must not exist: that is what it tests.
+        - tests/Integration/Fixtures/OrphanBridge.php
+    ignoreErrors:
+        # The tests read decoded JSON answers: a wrong offset or a wrong type fails the assertion that reads it.
+        - identifier: offsetAccess.nonOffsetAccessible
+          path: tests/*
+        - identifiers: [argument.type, binaryOp.invalid]
+          message: '~mixed~'
+          path: tests/*
