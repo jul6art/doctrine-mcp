@@ -12,3 +12,7 @@
 
 # The project rules are shared, even where a global ignore file hides them.
 !/CLAUDE.md
+
+# Written by Symfony when the tests boot a kernel.
+/config/reference.php
+/config/schema.json
