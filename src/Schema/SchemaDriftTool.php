@@ -15,6 +15,7 @@ use Doctrine\DBAL\Schema\Table;
 use Doctrine\DBAL\Types\Type;
 use Doctrine\Migrations\DependencyFactory;
 use Doctrine\Migrations\Metadata\Storage\TableMetadataStorageConfiguration;
+use Doctrine\ORM\Mapping\ClassMetadata;
 use Doctrine\ORM\Tools\SchemaTool;
 use Jul6Art\DoctrineMcp\Query\Managers;
 use Jul6Art\DoctrineMcp\Tool\ToolCatalog;
@@ -42,7 +43,10 @@ final readonly class SchemaDriftTool implements ToolInterface
     public function call(ToolInput $input): ToolResult
     {
         $manager = $this->managers->get($this->managers->name($input->text('manager')));
-        $mapped = new SchemaTool($manager)->getSchemaFromMetadata($manager->getMetadataFactory()->getAllMetadata());
+        // In the order of the files on the disk otherwise: the same drift has to give the same answer everywhere.
+        $metadata = $manager->getMetadataFactory()->getAllMetadata();
+        usort($metadata, static fn (ClassMetadata $a, ClassMetadata $b): int => $a->getTableName() <=> $b->getTableName());
+        $mapped = new SchemaTool($manager)->getSchemaFromMetadata($metadata);
         $schemaManager = $manager->getConnection()->createSchemaManager();
         $diff = $schemaManager->createComparator()->compareSchemas($schemaManager->introspectSchema(), $mapped);
 
