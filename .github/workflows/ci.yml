@@ -1,0 +1,171 @@
+name: CI
+
+on:
+    push:
+        branches: [master]
+    pull_request:
+    schedule:
+        # Weekly: the standalone job depends on the current Symfony skeleton, not only on this repository.
+        - cron: '0 6 * * 1'
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+jobs:
+    tests:
+        name: Tests (PHP ${{ matrix.php }}, ${{ matrix.dependencies }} deps)
+        runs-on: ubuntu-latest
+        strategy:
+            fail-fast: false
+            matrix:
+                php: ['8.4', '8.5', '8.6']
+                dependencies: ['highest', 'lowest']
+        steps:
+            - uses: actions/checkout@v4
+
+            - name: Setup PHP
+              uses: shivammathur/setup-php@v2
+              with:
+                  php-version: ${{ matrix.php }}
+                  extensions: intl, mbstring, pdo_sqlite
+                  coverage: none
+                  tools: composer:v2
+
+            # They need the latest PHP. Without them, the suite proves that nothing else depends on them.
+            - name: Remove the packages of the bridges
+              if: matrix.php != '8.6'
+              run: composer remove --dev --no-update jul6art/audit-bundle jul6art/core-bundle jul6art/devtools jul6art/push-bundle
+
+            - name: Install dependencies
+              uses: ramsey/composer-install@v3
+              with:
+                  dependency-versions: ${{ matrix.dependencies }}
+
+            - name: Run the test suite
+              run: vendor/bin/phpunit
+
+    # The barriers of explain, on real servers and with an account that may write.
+    databases:
+        name: Tests of explain, on PostgreSQL, MySQL and MariaDB
+        runs-on: ubuntu-latest
+        services:
+            postgres:
+                image: postgres:17-alpine
+                env: { POSTGRES_PASSWORD: test }
+                ports: ['5432:5432']
+                options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 20
+            mysql:
+                image: mysql:8.4
+                env: { MYSQL_ROOT_PASSWORD: test, MYSQL_DATABASE: app }
+                ports: ['3306:3306']
+                options: --health-cmd "mysqladmin ping -h 127.0.0.1 -ptest" --health-interval 5s --health-retries 30
+            mariadb:
+                image: mariadb:11.8
+                env: { MARIADB_ROOT_PASSWORD: test, MARIADB_DATABASE: app }
+                ports: ['3307:3306']
+                options: --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 5s --health-retries 30
+        steps:
+            - uses: actions/checkout@v4
+
+            - name: Setup PHP
+              uses: shivammathur/setup-php@v2
+              with:
+                  php-version: '8.6'
+                  extensions: intl, mbstring, pdo_sqlite, pdo_pgsql, pdo_mysql
+                  coverage: none
+                  tools: composer:v2
+
+            - name: Install dependencies
+              uses: ramsey/composer-install@v3
+
+            - name: Allow the test function that writes
+              run: mysql -h 127.0.0.1 -P 3306 -uroot -ptest -e 'SET GLOBAL log_bin_trust_function_creators = 1'
+
+            - name: Run the tests
+              run: vendor/bin/phpunit --fail-on-skipped tests/Query/ExplainTest.php
+              env:
+                  DOCTRINE_MCP_POSTGRES_URL: pdo-pgsql://postgres:test@127.0.0.1:5432/postgres?charset=utf8
+                  DOCTRINE_MCP_MYSQL_URL: pdo-mysql://root:test@127.0.0.1:3306/app?charset=utf8mb4
+                  DOCTRINE_MCP_MARIADB_URL: pdo-mysql://root:test@127.0.0.1:3307/app?charset=utf8mb4
+
+    static-analysis:
+        name: Static analysis
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+
+            - name: Setup PHP
+              uses: shivammathur/setup-php@v2
+              with:
+                  php-version: '8.6'
+                  extensions: intl, mbstring, pdo_sqlite
+                  coverage: none
+                  tools: composer:v2
+
+            - name: Install dependencies
+              uses: ramsey/composer-install@v3
+
+            - name: PHPStan
+              run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
+
+    coding-standards:
+        name: Coding standards
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+
+            - name: Setup PHP
+              uses: shivammathur/setup-php@v2
+              with:
+                  php-version: '8.6'
+                  extensions: intl, mbstring, pdo_sqlite
+                  coverage: none
+                  tools: composer:v2
+
+            - name: Install dependencies
+              uses: ramsey/composer-install@v3
+
+            - name: Validate composer.json
+              run: composer validate --strict
+
+            - name: PHP-CS-Fixer
+              run: vendor/bin/php-cs-fixer fix --dry-run --diff
+
+            - name: Rector
+              run: vendor/bin/rector process --dry-run --no-progress-bar
+
+    # The promise of the README: this package needs no other jul6art package.
+    standalone:
+        name: Standalone, in a new Symfony project
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+
+            - name: Setup PHP
+              uses: shivammathur/setup-php@v2
+              with:
+                  php-version: '8.4'
+                  extensions: intl, mbstring, pdo_sqlite
+                  coverage: none
+                  tools: composer:v2
+
+            - name: Create a Symfony project
+              run: composer create-project --no-interaction symfony/skeleton "$RUNNER_TEMP/app"
+
+            - name: Install this package, and nothing else of ours
+              working-directory: ${{ runner.temp }}/app
+              run: |
+                  composer config minimum-stability dev
+                  composer config prefer-stable true
+                  composer config repositories.local path "$GITHUB_WORKSPACE"
+                  composer config --no-interaction allow-plugins.php-http/discovery false
+                  composer require --dev --no-interaction "jul6art/doctrine-mcp:*@dev"
+                  others="$(composer show --name-only | grep '^jul6art/' | grep -v '^jul6art/doctrine-mcp$' || true)"
+                  test -z "$others" || { echo "Unexpected packages: $others"; exit 1; }
+
+            - name: Use it
+              working-directory: ${{ runner.temp }}/app
+              run: |
+                  bin/console debug:container --parameter=kernel.bundles --format=json | grep -q 'DoctrineMcpBundle'
+                  bin/console doctrine-mcp:about
