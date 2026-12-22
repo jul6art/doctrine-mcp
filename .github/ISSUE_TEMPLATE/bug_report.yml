@@ -1,0 +1,46 @@
+name: Bug report
+description: Something doctrine-mcp does is wrong
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Do not report a security problem here**: use
+        [private vulnerability reporting](https://github.com/jul6art/doctrine-mcp/security/advisories/new).
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      placeholder: v0.1.0
+    validations:
+      required: true
+  - type: textarea
+    id: about
+    attributes:
+      label: Environment
+      description: The output of `bin/console doctrine-mcp:about`.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction
+      description: The smallest case that shows it.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual result
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I am on the latest release
+          required: true
+        - label: I removed any secret or private code from this report
+          required: true

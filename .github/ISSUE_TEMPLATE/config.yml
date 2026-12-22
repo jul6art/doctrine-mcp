@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/jul6art/doctrine-mcp/security/advisories/new
+    about: Reported privately, never as an issue.
+  - name: How to contribute
+    url: https://github.com/jul6art/doctrine-mcp/blob/master/.github/CONTRIBUTING.md
+    about: The quality gate and the house rules.

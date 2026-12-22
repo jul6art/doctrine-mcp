@@ -1,0 +1,28 @@
+name: Feature request
+description: Something doctrine-mcp should do, or do differently
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you working around today, and on what kind of project?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you propose
+      description: A tool, a finding, a panel, an option. Show the call and the answer you would like.
+    validations:
+      required: true
+  - type: dropdown
+    id: standalone
+    attributes:
+      label: Does it need another package?
+      options:
+        - 'No'
+        - 'Yes, as an optional integration'
+        - I am not sure
+    validations:
+      required: true
