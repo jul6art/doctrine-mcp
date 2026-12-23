@@ -77,7 +77,7 @@ final readonly class DqlTranslator
         foreach ($entities as $entity) {
             foreach ($entity['filters'] as $filter) {
                 if (isset($filter['resolved'])) {
-                    $names[$filter['name']] = \sprintf('"%s" on %s (%s)', $filter['name'], $entity['entity'], $filter['class']);
+                    $names[] = \sprintf('"%s" on %s as "%s" (%s)', $filter['name'], $entity['entity'], $entity['alias'], $filter['class']);
                 }
             }
         }

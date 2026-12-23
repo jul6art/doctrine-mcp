@@ -191,6 +191,15 @@ final class DqlToSqlTest extends KernelCase
         }
     }
 
+    public function testEveryAliasThatLacksTheValueIsNamed(): void
+    {
+        $kernel = $this->kernel(['class' => TenantFilter::class, 'enabled' => true]);
+        $message = $this->answer($kernel, 'dql_to_sql', ['dql' => 'SELECT a FROM '.Customer::class.' a, '.Customer::class.' b'])['error']['message'];
+
+        self::assertStringContainsString('"tenant" on '.Customer::class.' as "a"', $message);
+        self::assertStringContainsString('"tenant" on '.Customer::class.' as "b"', $message);
+    }
+
     public function testAFilterThatDoesNotExistStopsTheContainer(): void
     {
         $this->expectException(InvalidConfigurationException::class);
