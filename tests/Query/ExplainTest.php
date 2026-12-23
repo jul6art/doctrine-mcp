@@ -13,9 +13,9 @@ use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use Doctrine\Persistence\ManagerRegistry;
 use Jul6Art\DoctrineMcp\Query\ReadOnlySession;
+use Jul6Art\DoctrineMcp\Tests\DatabaseCase;
 use Jul6Art\DoctrineMcp\Tests\Fixtures\Entity\Customer;
 use Jul6Art\DoctrineMcp\Tests\Fixtures\TestKernel;
-use Jul6Art\DoctrineMcp\Tests\KernelCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
@@ -23,24 +23,14 @@ use PHPUnit\Framework\Attributes\DataProvider;
  *
  * DOCTRINE_MCP_POSTGRES_URL, DOCTRINE_MCP_MYSQL_URL and DOCTRINE_MCP_MARIADB_URL name throwaway databases.
  */
-final class ExplainTest extends KernelCase
+final class ExplainTest extends DatabaseCase
 {
     private const string WRITER = 'INSERT INTO victim VALUES (2)';
-
-    /**
-     * @return iterable<string, array{string}>
-     */
-    public static function provideServers(): iterable
-    {
-        yield 'PostgreSQL' => ['DOCTRINE_MCP_POSTGRES_URL'];
-        yield 'MySQL' => ['DOCTRINE_MCP_MYSQL_URL'];
-        yield 'MariaDB' => ['DOCTRINE_MCP_MARIADB_URL'];
-    }
 
     #[DataProvider('provideServers')]
     public function testThePlanOfADqlAndOfASqlQuery(string $variable): void
     {
-        $url = self::url($variable);
+        $url = $this->url($variable);
         self::reset($url);
         $kernel = $this->boot(new TestKernel(['explain' => ['enabled' => true]], url: $url));
         $registry = $kernel->getContainer()->get('doctrine');
@@ -72,7 +62,7 @@ final class ExplainTest extends KernelCase
     #[DataProvider('provideServers')]
     public function testTheSessionAloneStopsAWrite(string $variable): void
     {
-        $url = self::url($variable);
+        $url = $this->url($variable);
         $admin = self::reset($url);
         $postgres = $admin->getDatabasePlatform() instanceof PostgreSQLPlatform;
 
@@ -107,7 +97,7 @@ final class ExplainTest extends KernelCase
     #[DataProvider('provideServers')]
     public function testAnAccountThatCannotWriteIsRecognised(string $variable): void
     {
-        $url = self::url($variable);
+        $url = $this->url($variable);
         $admin = self::reset($url);
         if ($admin->getDatabasePlatform() instanceof PostgreSQLPlatform) {
             $admin->executeStatement('DROP ROLE IF EXISTS dmcp_reader');
@@ -129,7 +119,7 @@ final class ExplainTest extends KernelCase
     #[DataProvider('provideServers')]
     public function testTheTimeout(string $variable): void
     {
-        $url = self::url($variable);
+        $url = $this->url($variable);
         $postgres = self::reset($url)->getDatabasePlatform() instanceof PostgreSQLPlatform;
         $started = microtime(true);
 
@@ -151,13 +141,6 @@ final class ExplainTest extends KernelCase
         self::assertSame('unsupported_platform', $this->answer($sqlite, 'explain', ['sql' => 'SELECT 1'])['error']['code']);
     }
 
-    private static function url(string $variable): string
-    {
-        $url = getenv($variable);
-
-        return \is_string($url) && '' !== $url ? $url : self::markTestSkipped($variable.' is not set.');
-    }
-
     private static function connect(string $url): Connection
     {
         return DriverManager::getConnection(new DsnParser()->parse($url));
@@ -165,14 +148,10 @@ final class ExplainTest extends KernelCase
 
     private static function reset(string $url): Connection
     {
-        $connection = self::connect($url);
+        $connection = self::emptied($url);
         $postgres = $connection->getDatabasePlatform() instanceof PostgreSQLPlatform;
-        foreach (['victim', 'customer'] as $table) {
-            $connection->executeStatement('DROP TABLE IF EXISTS '.$table);
-        }
         $connection->executeStatement('CREATE TABLE victim (id INT)'.($postgres ? '' : ' ENGINE=InnoDB'));
         $connection->executeStatement('INSERT INTO victim VALUES (1)');
-        $connection->executeStatement('DROP FUNCTION IF EXISTS write_one'.($postgres ? '()' : ''));
         $connection->executeStatement($postgres
             ? 'CREATE FUNCTION write_one() RETURNS int LANGUAGE plpgsql AS $$ BEGIN '.self::WRITER.'; RETURN 1; END $$'
             : 'CREATE FUNCTION write_one() RETURNS int DETERMINISTIC MODIFIES SQL DATA BEGIN '.self::WRITER.'; RETURN 1; END');

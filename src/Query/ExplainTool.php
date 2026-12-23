@@ -5,6 +5,12 @@ declare(strict_types=1);
 namespace Jul6Art\DoctrineMcp\Query;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception\ConnectionException;
+use Doctrine\DBAL\Exception\DriverException;
+use Doctrine\DBAL\Exception\InvalidFieldNameException;
+use Doctrine\DBAL\Exception\NonUniqueFieldNameException;
+use Doctrine\DBAL\Exception\SyntaxErrorException;
+use Doctrine\DBAL\Exception\TableNotFoundException;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Doctrine\Persistence\ManagerRegistry;
@@ -60,20 +66,28 @@ final readonly class ExplainTool implements ToolInterface
         // Never ANALYZE: it runs the query.
         $explain = $connection->getDatabasePlatform() instanceof PostgreSQLPlatform ? 'EXPLAIN (FORMAT JSON) ' : 'EXPLAIN FORMAT=JSON ';
 
-        $plan = new ReadOnlySession($connection, $this->timeout)->run(
-            static fn (Connection $session): mixed => $session->fetchOne($explain.$sql, $values, array_map(static fn (mixed $value): ParameterType => match (true) {
-                \is_int($value) => ParameterType::INTEGER,
-                \is_bool($value) => ParameterType::BOOLEAN,
-                null === $value => ParameterType::NULL,
-                default => ParameterType::STRING,
-            }, $values)),
-        );
+        try {
+            $plan = new ReadOnlySession($connection, $this->timeout)->run(
+                static fn (Connection $session): mixed => $session->fetchOne($explain.$sql, $values, array_map(static fn (mixed $value): ParameterType => match (true) {
+                    \is_int($value) => ParameterType::INTEGER,
+                    \is_bool($value) => ParameterType::BOOLEAN,
+                    null === $value => ParameterType::NULL,
+                    default => ParameterType::STRING,
+                }, $values)),
+            );
+        } catch (SyntaxErrorException|TableNotFoundException|InvalidFieldNameException|NonUniqueFieldNameException|ConnectionException $exception) {
+            // These only repeat names and a part of the query.
+            throw $exception;
+        } catch (DriverException $exception) {
+            // The others may quote a value: MySQL evaluates a part of the query while it plans.
+            throw new ToolException('database_error', 'The database refused to explain this query.', 'Its message is not shown, because it may contain a value of a row. Look up the SQLSTATE, or run EXPLAIN yourself.', ['sqlstate' => $exception->getSQLState(), 'code' => $exception->getCode()], $exception);
+        }
         $decoded = \is_string($plan) ? json_decode($plan, true) : null;
 
         return new ToolResult(
             ['sql' => $sql],
-            ['plan' => $decoded ?? $plan],
-            ['The figures are estimates: the query was not executed. On a nearly empty database, the plan says little about production.'],
+            ['plan' => PlanCleaner::clean($decoded ?? $plan)],
+            ['The figures are estimates: the query was not executed. On a nearly empty database, the plan says little about production.', 'Literals are replaced by ? in the plan: the database may have read them in a row.'],
         );
     }
 

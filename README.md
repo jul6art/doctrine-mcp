@@ -72,6 +72,9 @@ Tools
 ⚠️ `describe_entity` lists the writes that are **declared**: callbacks and listeners. A bulk DQL or SQL update is not visible
 there, so an empty list never means that nothing writes a field.
 
+⚠️ The plan of `explain` comes without its literals. MySQL and MariaDB read a table of one row while they plan, and would
+write its values there.
+
 Always up to date
 -----------------
 
