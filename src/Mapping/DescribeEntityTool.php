@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Jul6Art\DoctrineMcp\Mapping;
 
+use Jul6Art\DoctrineMcp\Schema\DatabaseWriters;
 use Jul6Art\DoctrineMcp\Security\Redactor;
 use Jul6Art\DoctrineMcp\Tool\ToolCatalog;
 use Jul6Art\DoctrineMcp\Tool\ToolInput;
@@ -19,6 +20,7 @@ final readonly class DescribeEntityTool implements ToolInterface
         private iterable $enrichers,
         /** @var list<array{event: string, class: string}> */
         private array $eventListeners,
+        private DatabaseWriters $database,
     ) {
     }
 
@@ -33,9 +35,10 @@ final readonly class DescribeEntityTool implements ToolInterface
     {
         $entity = $this->finder->get($input->requiredText('entity'));
 
-        $hints = ['Callbacks and listeners are the declared ones. A bulk DQL or SQL update, a form or an API can write a field and is not listed here: search the code before saying that nothing does.'];
+        $hints = ['Callbacks and listeners are the declared ones, foreign key actions and triggers those of the connected database. A bulk DQL or SQL update, a form, an API, a stored procedure or another application can write a field and is not listed here: search the code before saying that nothing does.'];
+        $database = $this->database->of($entity);
         $marks = [];
-        $untrusted = [];
+        $untrusted = $database['untrusted'];
         try {
             foreach ($this->enrichers as $enricher) {
                 foreach ($enricher->enrich($entity) as $mark) {
@@ -44,7 +47,7 @@ final readonly class DescribeEntityTool implements ToolInterface
             }
         } catch (\Throwable $exception) {
             // The mapping does not depend on the package of a bridge. Around the loop: creating an enricher may fail too.
-            $untrusted = ['marks_error' => Redactor::clean($exception->getMessage())];
+            $untrusted['marks_error'] = Redactor::clean($exception->getMessage());
             $hints[] = 'The marks are incomplete: an integration failed, see marks_error. bin/console doctrine-mcp:about lists them, and doctrine_mcp.integrations turns one off.';
         }
 
@@ -63,9 +66,10 @@ final readonly class DescribeEntityTool implements ToolInterface
                 'listeners_of_every_entity' => $this->eventListeners,
                 'sql_filters' => $this->filters->on($entity->class, $entity->manager),
                 'marks' => $marks,
-            ]),
+            ])
+            + ['database' => $database['data']],
             $untrusted,
-            $hints,
+            [...$hints, ...$database['hints']],
         );
     }
 }

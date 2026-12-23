@@ -49,7 +49,7 @@ final class MappingReader
             $filters = $this->filters($manager);
             foreach (FreshMetadata::of($manager)->getMetadataFactory()->getAllMetadata() as $metadata) {
                 if (!$metadata->isMappedSuperclass && !$metadata->isEmbeddedClass) {
-                    $entities[] = $this->entity((string) $name, $metadata, $filters);
+                    $entities[] = $this->entity((string) $name, $metadata, $filters, $manager);
                 }
             }
         }
@@ -62,7 +62,7 @@ final class MappingReader
      * @param ClassMetadata<object>                    $metadata
      * @param list<array{name: string, class: string}> $filters
      */
-    private function entity(string $manager, ClassMetadata $metadata, array $filters): EntityModel
+    private function entity(string $manager, ClassMetadata $metadata, array $filters, EntityManagerInterface $entityManager): EntityModel
     {
         $callbacks = [];
         foreach ($metadata->lifecycleCallbacks as $event => $methods) {
@@ -80,7 +80,7 @@ final class MappingReader
         return new EntityModel(
             class: $metadata->getName(),
             manager: $manager,
-            table: isset($metadata->table['schema']) ? $metadata->table['schema'].'.'.$metadata->table['name'] : $metadata->table['name'],
+            table: (string) self::table($metadata),
             fields: array_values(array_map(fn (FieldMapping $field): FieldModel => $this->field($field, $metadata), $metadata->fieldMappings)),
             associations: array_values(array_map($this->association(...), $metadata->associationMappings)),
             indexes: $this->indexes($metadata),
@@ -91,7 +91,38 @@ final class MappingReader
             repository: $metadata->customRepositoryClassName,
             readOnly: $metadata->isReadOnly,
             file: $metadata->getReflectionClass()->getFileName() ?: null,
+            tables: $this->tables($metadata, $entityManager),
         );
+    }
+
+    /**
+     * @param ClassMetadata<object> $metadata
+     *
+     * @return list<TableName>
+     */
+    private function tables(ClassMetadata $metadata, EntityManagerInterface $manager): array
+    {
+        $tables = [self::table($metadata)];
+        if ($metadata->isInheritanceTypeJoined()) {
+            foreach ($metadata->parentClasses as $parent) {
+                $tables[] = self::table($manager->getClassMetadata($parent));
+            }
+        }
+        foreach ($metadata->associationMappings as $association) {
+            if ($association instanceof ManyToManyOwningSideMapping) {
+                $tables[] = new TableName($association->joinTable->name, $association->joinTable->schema, $association->joinTable->quoted ?? false);
+            }
+        }
+
+        return $tables;
+    }
+
+    /**
+     * @param ClassMetadata<object> $metadata
+     */
+    private static function table(ClassMetadata $metadata): TableName
+    {
+        return new TableName($metadata->table['name'], $metadata->table['schema'] ?? null, $metadata->table['quoted'] ?? false);
     }
 
     /**

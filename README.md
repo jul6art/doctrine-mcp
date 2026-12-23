@@ -61,7 +61,7 @@ Tools
 | Tool | What it returns |
 | --- | --- |
 | `list_entities` | Entities, tables, number of fields and relations |
-| `describe_entity` | Fields, physical columns, types, relations, indexes, declared callbacks and listeners |
+| `describe_entity` | Fields, physical columns, types, relations, indexes, declared callbacks and listeners, triggers and foreign key actions of the database |
 | `find_column` | The way back: from a physical column to its property |
 | `relation_graph` | A Mermaid diagram of the entities around one |
 | `dql_to_sql` | The SQL a DQL query becomes, active filters included; nothing is executed |
@@ -69,8 +69,10 @@ Tools
 | `schema_drift` | The differences between the mapping and the database |
 | `explain` | The plan of a query, without running it. **Off by default**, see below |
 
-⚠️ `describe_entity` lists the writes that are **declared**: callbacks and listeners. A bulk DQL or SQL update is not visible
-there, so an empty list never means that nothing writes a field.
+⚠️ `describe_entity` lists the writes that are **declared**: callbacks and listeners in the code, triggers and `ON DELETE` /
+`ON UPDATE` actions in the connected database. A bulk DQL or SQL update or a stored procedure is not visible there, so an empty
+list never means that nothing writes a field. When the database does not answer, or hides its triggers from the account, the
+reply says that they are unknown, and still describes the mapping. Triggers are read on PostgreSQL, MySQL, MariaDB and SQLite.
 
 ⚠️ The plan of `explain` comes without its literals. MySQL and MariaDB read a table of one row while they plan, and would
 write its values there.

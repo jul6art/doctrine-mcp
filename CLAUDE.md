@@ -19,7 +19,7 @@ Read-only MCP server that explains the Doctrine model of a Symfony application t
 | `src/DoctrineMcpBundle.php` | at the root of the namespace: Symfony Flex looks nowhere else |
 | `src/Tool/` | the catalog, the input, the answer, the registry |
 | `src/Mapping/` | `MappingReader`, the only class that knows Doctrine's metadata, and our own model |
-| `src/Query/`, `src/Schema/` | the tools about DQL, plans, migrations and the schema |
+| `src/Query/`, `src/Schema/` | the tools about DQL, plans, migrations and the schema, and what the database writes by itself |
 | `src/Runner/`, `src/Command/` | runs the console, and what it runs |
 | `src/Mcp/` | the stdio server, the only place that knows `mcp/sdk` |
 | `src/Bridge/<Package>/` | one bridge per optional package |

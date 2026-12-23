@@ -31,7 +31,7 @@ final readonly class DoctrineTools
     /**
      * @param string $entity Short name (Invoice) or full class name
      */
-    #[MateTool(name: 'doctrine-describe-entity', title: 'Describe an entity', description: 'Returns the mapping of one entity as Doctrine sees it now: properties with their physical columns, types, relations, indexes, inheritance, declared callbacks and listeners. Call it before writing a query, a migration, a form or a change to that entity, instead of guessing a column name.')]
+    #[MateTool(name: 'doctrine-describe-entity', title: 'Describe an entity', description: 'Returns the mapping of one entity as Doctrine sees it now: properties with their physical columns, types, relations, indexes, inheritance, declared callbacks and listeners, and what the connected database writes by itself: foreign key actions and triggers. Call it before writing a query, a migration, a form or a change to that entity, instead of guessing a column name.')]
     public function describeEntity(string $entity): string
     {
         return $this->call(ToolCatalog::DESCRIBE_ENTITY, ['entity' => $entity]);

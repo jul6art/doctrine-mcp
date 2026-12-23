@@ -12,7 +12,7 @@ use Jul6Art\DoctrineMcp\Tests\Fixtures\Entity\Timestamped;
 use Jul6Art\DoctrineMcp\Tests\KernelCase;
 
 /**
- * Every test here runs with a database that does not answer: reading the mapping sends nothing.
+ * Every test here runs with a database that does not answer: the mapping does not need it.
  */
 final class MappingToolsTest extends KernelCase
 {
@@ -55,6 +55,10 @@ final class MappingToolsTest extends KernelCase
         self::assertStringContainsString('broken', $answer['untrusted_data']['marks_error']);
         self::assertStringNotContainsString('s3cret', $answer['untrusted_data']['marks_error']);
         self::assertStringContainsString('incomplete', $answer['hints'][1]);
+        // Unknown is not "none".
+        self::assertSame(['read' => false], $answer['data']['database']);
+        self::assertStringContainsString('unknown, not absent', $answer['hints'][2]);
+        self::assertStringNotContainsString('s3cret', $answer['untrusted_data']['database_error']);
     }
 
     public function testTheAnswerSaysThatOnlyDeclaredWritersAreListed(): void

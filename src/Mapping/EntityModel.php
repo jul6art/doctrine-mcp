@@ -18,6 +18,7 @@ final readonly class EntityModel
      * @param list<array{event: string, method: string}>                                                      $callbacks
      * @param list<array{event: string, class: string, method: string}>                                       $listeners
      * @param list<array{name: string, class: string}>                                                        $filters      the SQL filters enabled in the entity manager
+     * @param list<TableName>                                                                                 $tables       its own, those of its parents when they are joined, and its join tables
      */
     public function __construct(
         public string $class,
@@ -33,6 +34,7 @@ final readonly class EntityModel
         public ?string $repository = null,
         public bool $readOnly = false,
         public ?string $file = null,
+        public array $tables = [],
     ) {
     }
 

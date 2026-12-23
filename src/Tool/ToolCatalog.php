@@ -51,7 +51,7 @@ final class ToolCatalog
             new ToolDefinition(
                 self::DESCRIBE_ENTITY,
                 'Describe an entity',
-                'Returns the mapping of one entity as Doctrine sees it now: properties with their physical columns, types, relations, indexes, inheritance, and the callbacks and listeners that are declared on it. Call it before writing a query, a migration, a form or a change to that entity, instead of guessing a column name.',
+                'Returns the mapping of one entity as Doctrine sees it now: properties with their physical columns, types, relations, indexes, inheritance, the callbacks and listeners that are declared on it, and what the connected database writes by itself: foreign key actions and triggers. Call it before writing a query, a migration, a form or a change to that entity, instead of guessing a column name.',
                 ['entity' => $entity],
                 ['entity'],
             ),

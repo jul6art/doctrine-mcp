@@ -45,7 +45,7 @@ jobs:
             - name: Run the test suite
               run: vendor/bin/phpunit
 
-    # The barriers of explain and the promise of no row, on real servers and with an account that may write.
+    # The barriers of explain, the triggers and the promise of no row, on real servers and with an account that may write.
     databases:
         name: Tests of the database, on PostgreSQL, MySQL and MariaDB
         runs-on: ubuntu-latest
@@ -83,7 +83,7 @@ jobs:
               run: mysql -h 127.0.0.1 -P 3306 -uroot -ptest -e 'SET GLOBAL log_bin_trust_function_creators = 1'
 
             - name: Run the tests
-              run: vendor/bin/phpunit --fail-on-skipped tests/Query/ExplainTest.php tests/NoRowTest.php
+              run: vendor/bin/phpunit --fail-on-skipped tests/Query/ExplainTest.php tests/Schema/DatabaseWritersTest.php tests/NoRowTest.php
               env:
                   DOCTRINE_MCP_POSTGRES_URL: pdo-pgsql://postgres:test@127.0.0.1:5432/postgres?charset=utf8
                   DOCTRINE_MCP_MYSQL_URL: pdo-mysql://root:test@127.0.0.1:3306/app?charset=utf8mb4

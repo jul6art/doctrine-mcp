@@ -23,6 +23,7 @@ use Jul6Art\DoctrineMcp\Query\DqlToSqlTool;
 use Jul6Art\DoctrineMcp\Query\DqlTranslator;
 use Jul6Art\DoctrineMcp\Query\ExplainConnection;
 use Jul6Art\DoctrineMcp\Query\Managers;
+use Jul6Art\DoctrineMcp\Schema\DatabaseWriters;
 use Jul6Art\DoctrineMcp\Schema\PendingMigrationsTool;
 use Jul6Art\DoctrineMcp\Schema\SchemaDriftTool;
 use Jul6Art\DoctrineMcp\Tool\ToolRegistry;
@@ -38,12 +39,13 @@ return static function (ContainerConfigurator $container): void {
     $services->set(MappingReader::class)->args([service('doctrine')]);
     $services->set(FilterReader::class)->args([service('doctrine')]);
     $services->set(EntityFinder::class)->args([service(MappingReader::class)]);
+    $services->set(DatabaseWriters::class)->args([service('doctrine')]);
     $services->set(Managers::class)->args([service('doctrine')]);
     $services->set(DqlTranslator::class)->args([service(Managers::class), service(FilterReader::class)]);
 
     $services->set(ListEntitiesTool::class)->args([service(MappingReader::class)])->tag('doctrine_mcp.tool');
     $services->set(DescribeEntityTool::class)
-        ->args([service(EntityFinder::class), service(FilterReader::class), tagged_iterator('doctrine_mcp.enricher'), param(EventListenerPass::PARAMETER)])
+        ->args([service(EntityFinder::class), service(FilterReader::class), tagged_iterator('doctrine_mcp.enricher'), param(EventListenerPass::PARAMETER), service(DatabaseWriters::class)])
         ->tag('doctrine_mcp.tool');
     $services->set(FindColumnTool::class)->args([service(MappingReader::class)])->tag('doctrine_mcp.tool');
     $services->set(RelationGraphTool::class)->args([service(MappingReader::class), service(EntityFinder::class)])->tag('doctrine_mcp.tool');
