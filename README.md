@@ -109,6 +109,9 @@ not enabled. With it, the SQL is the one your application sends for that tenant,
 way. The value is written by you, never by the agent. `'%env(default::DOCTRINE_MCP_TENANT)%'` reads it from the environment of
 the console; while the variable is not set, or blank, the filter stays as your application has it.
 
+The value is part of the SQL that the agent reads: write an id there, never a secret. The warnings and refusals of doctrine-mcp
+about a filter name its parameter, not its value.
+
 ⚠️ Give `explain.connection` a database account **without write privileges**. The package refuses anything but a single
 `SELECT` and rolls its transaction back, but the account is the barrier that does not depend on our code.
 
