@@ -78,7 +78,7 @@ final class ToolCatalog
             new ToolDefinition(
                 self::DQL_TO_SQL,
                 'Translate DQL to SQL',
-                'Returns the SQL that a DQL query becomes, its parameters and the SQL filters applied to it. Nothing is executed. Call it to check that a query is valid, or to understand the SQL Doctrine produces.',
+                'Returns the SQL that a DQL query becomes, its parameters and the SQL filters applied to it, or left out of it. Nothing is executed. Call it to check that a query is valid, or to understand the SQL Doctrine produces.',
                 ['dql' => $dql, 'manager' => self::MANAGER],
                 ['dql'],
             ),

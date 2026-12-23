@@ -65,6 +65,7 @@ final readonly class DescribeEntityTool implements ToolInterface
                 'entity_listeners' => $entity->listeners,
                 'listeners_of_every_entity' => $this->eventListeners,
                 'sql_filters' => $this->filters->on($entity->class, $entity->manager),
+                'filters_not_applied' => $this->filters->notApplied([['entity' => $entity->class, 'alias' => 'alias']], $entity->manager),
                 'marks' => $marks,
             ])
             + ['database' => $database['data']],

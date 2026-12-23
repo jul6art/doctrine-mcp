@@ -7,6 +7,7 @@ use Jul6Art\DoctrineMcp\Bridge\AuditBundle\AuditEnricher;
 use Jul6Art\DoctrineMcp\Bridge\CoreBundle\CoreEnricher;
 use Jul6Art\DoctrineMcp\Bridge\DevTools\WorkflowEnricher;
 use Jul6Art\DoctrineMcp\Bridge\PushBundle\PushEnricher;
+use Jul6Art\DoctrineMcp\Bridge\Symfony\ConfiguredFiltersPass;
 use Jul6Art\DoctrineMcp\Bridge\Symfony\EventListenerPass;
 use Jul6Art\DoctrineMcp\Bridge\Symfony\IntegrationPass;
 use Jul6Art\DoctrineMcp\Command\AboutCommand;
@@ -37,7 +38,7 @@ return static function (ContainerConfigurator $container): void {
     $services = $container->services();
 
     $services->set(MappingReader::class)->args([service('doctrine')]);
-    $services->set(FilterReader::class)->args([service('doctrine')]);
+    $services->set(FilterReader::class)->args([service('doctrine'), param(ConfiguredFiltersPass::PARAMETER)]);
     $services->set(EntityFinder::class)->args([service(MappingReader::class)]);
     $services->set(DatabaseWriters::class)->args([service('doctrine')]);
     $services->set(Managers::class)->args([service('doctrine')]);

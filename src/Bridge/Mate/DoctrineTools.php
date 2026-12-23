@@ -61,7 +61,7 @@ final readonly class DoctrineTools
      * @param string      $dql     A DQL query
      * @param string|null $manager Entity manager, when the project has several
      */
-    #[MateTool(name: 'doctrine-dql-to-sql', title: 'Translate DQL to SQL', description: 'Returns the SQL that a DQL query becomes, its parameters and the SQL filters applied to it. Nothing is executed. Call it to check that a query is valid.')]
+    #[MateTool(name: 'doctrine-dql-to-sql', title: 'Translate DQL to SQL', description: 'Returns the SQL that a DQL query becomes, its parameters and the SQL filters applied to it, or left out of it. Nothing is executed. Call it to check that a query is valid.')]
     public function dqlToSql(string $dql, ?string $manager = null): string
     {
         return $this->call(ToolCatalog::DQL_TO_SQL, ['dql' => $dql, 'manager' => $manager]);

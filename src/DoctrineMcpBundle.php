@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Jul6Art\DoctrineMcp;
 
+use Jul6Art\DoctrineMcp\Bridge\Symfony\ConfiguredFiltersPass;
 use Jul6Art\DoctrineMcp\Bridge\Symfony\EventListenerPass;
 use Jul6Art\DoctrineMcp\Bridge\Symfony\IntegrationPass;
 use Jul6Art\DoctrineMcp\Mapping\EntityEnricherInterface;
@@ -53,6 +54,7 @@ final class DoctrineMcpBundle extends AbstractBundle
         $builder->setParameter(IntegrationPass::MODES, $config['integrations']);
         $builder->setParameter(IntegrationPass::STATES, []);
         $builder->setParameter(EventListenerPass::PARAMETER, []);
+        $builder->setParameter(ConfiguredFiltersPass::PARAMETER, []);
         $builder->registerForAutoconfiguration(EntityEnricherInterface::class)->addTag('doctrine_mcp.enricher');
 
         $container->import('../config/services.php');
@@ -68,5 +70,6 @@ final class DoctrineMcpBundle extends AbstractBundle
     {
         $container->addCompilerPass(new IntegrationPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, IntegrationPass::PRIORITY);
         $container->addCompilerPass(new EventListenerPass());
+        $container->addCompilerPass(new ConfiguredFiltersPass());
     }
 }

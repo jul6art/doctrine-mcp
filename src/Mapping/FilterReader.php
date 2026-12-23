@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace Jul6Art\DoctrineMcp\Mapping;
 
+use Doctrine\DBAL\Exception\ConnectionException;
 use Doctrine\ORM\EntityManagerInterface;
-use Doctrine\ORM\Mapping\ClassMetadata;
+use Doctrine\ORM\Query\Filter\SQLFilter;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -13,14 +14,19 @@ use Doctrine\Persistence\ManagerRegistry;
  */
 final readonly class FilterReader
 {
-    public function __construct(private ManagerRegistry $registry)
-    {
+    /**
+     * @param array<string, array<string, class-string<SQLFilter>>> $configured by entity manager, then by name
+     */
+    public function __construct(
+        private ManagerRegistry $registry,
+        private array $configured = [],
+    ) {
     }
 
     /**
      * @param class-string $class
      *
-     * @return list<array{name: string, class: string, condition: string}>
+     * @return list<array{name: string, class: string, condition: string, resolved?: false}> "resolved" is there when the condition is unknown
      */
     public function on(string $class, string $manager, string $alias = 'alias'): array
     {
@@ -29,17 +35,11 @@ final readonly class FilterReader
             return [];
         }
 
-        $metadata = $entityManager->getClassMetadata($class);
-        if (!$metadata->isInheritanceTypeNone()) {
-            // Doctrine asks the filters about the root of a hierarchy.
-            $metadata = $entityManager->getClassMetadata($metadata->rootEntityName);
-        }
-
         $filters = [];
         foreach ($entityManager->getFilters()->getEnabledFilters() as $name => $filter) {
-            $condition = $this->condition($filter->addFilterConstraint(...), $metadata, $alias);
-            if ('' !== $condition) {
-                $filters[] = ['name' => (string) $name, 'class' => $filter::class, 'condition' => $condition];
+            $condition = $this->condition($filter, $entityManager, $class, $alias);
+            if ('' !== $condition['condition']) {
+                $filters[] = ['name' => (string) $name, 'class' => $filter::class] + $condition;
             }
         }
 
@@ -47,16 +47,62 @@ final readonly class FilterReader
     }
 
     /**
-     * @param \Closure(ClassMetadata<object>, string): string $constraint
-     * @param ClassMetadata<object>                           $metadata
+     * The filters that leave no trace in the SQL: those that are not enabled here, and those that add nothing to these
+     * entities. The second ones may not concern them, or may be waiting for a value without saying so.
+     *
+     * @param list<array{entity: class-string, alias: string}> $entities
+     *
+     * @return list<array{name: string, class: string, enabled: bool, would_add?: list<array{alias: string, condition: string, resolved?: false}>}>
      */
-    private function condition(\Closure $constraint, ClassMetadata $metadata, string $alias): string
+    public function notApplied(array $entities, string $manager): array
     {
+        $entityManager = $this->registry->getManager($manager);
+        if (!$entityManager instanceof EntityManagerInterface) {
+            return [];
+        }
+
+        $enabled = $entityManager->getFilters()->getEnabledFilters();
+        $filters = [];
+        foreach (array_map(static fn (SQLFilter $filter): string => $filter::class, $enabled) + ($this->configured[$manager] ?? []) as $name => $class) {
+            // One of our own when it is not enabled: enabling it, even for a moment, would change the entity manager.
+            $filter = $enabled[$name] ?? new $class($entityManager);
+            $adds = [];
+            foreach ($entities as ['entity' => $entity, 'alias' => $alias]) {
+                $condition = $this->condition($filter, $entityManager, $entity, $alias);
+                if ('' !== $condition['condition']) {
+                    $adds[] = ['alias' => $alias] + $condition;
+                }
+            }
+            $isEnabled = isset($enabled[$name]);
+            if (!$isEnabled || [] === $adds) {
+                $filters[] = ['name' => (string) $name, 'class' => $class, 'enabled' => $isEnabled] + ([] === $adds ? [] : ['would_add' => $adds]);
+            }
+        }
+
+        return $filters;
+    }
+
+    /**
+     * @param class-string $class
+     *
+     * @return array{condition: string, resolved?: false}
+     */
+    private function condition(SQLFilter $filter, EntityManagerInterface $manager, string $class, string $alias): array
+    {
+        $metadata = $manager->getClassMetadata($class);
+        if (!$metadata->isInheritanceTypeNone()) {
+            // Doctrine asks the filters about the root of a hierarchy.
+            $metadata = $manager->getClassMetadata($metadata->rootEntityName);
+        }
+
         try {
-            return $constraint($metadata, $alias);
+            return ['condition' => $filter->addFilterConstraint($metadata, $alias)];
+        } catch (ConnectionException) {
+            // Quoting the value of a parameter opens the connection.
+            return ['condition' => 'unknown: the filter needs the database, which does not answer', 'resolved' => false];
         } catch (\Throwable) {
             // Usually a parameter that the application only sets during a request.
-            return 'unknown: the filter needs a parameter that is not set here';
+            return ['condition' => 'unknown: the filter needs a parameter that is not set here', 'resolved' => false];
         }
     }
 }

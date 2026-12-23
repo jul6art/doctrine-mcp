@@ -65,7 +65,7 @@ Tools
 | `describe_entity` | Fields, physical columns, types, relations, indexes, declared callbacks and listeners, triggers and foreign key actions of the database |
 | `find_column` | The way back: from a physical column to its property |
 | `relation_graph` | A Mermaid diagram of the entities around one |
-| `dql_to_sql` | The SQL a DQL query becomes, active filters included; nothing is executed |
+| `dql_to_sql` | The SQL a DQL query becomes, active filters included, and the filters it leaves out; no SQL when an active filter lacks its value; nothing is executed |
 | `pending_migrations` | Migrations not applied yet (needs `doctrine/doctrine-migrations-bundle`) |
 | `schema_drift` | The differences between the mapping and the database |
 | `explain` | The plan of a query, without running it. **Off by default**, see below |

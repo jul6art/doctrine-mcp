@@ -15,8 +15,10 @@ use Doctrine\Persistence\ManagerRegistry;
 use Jul6Art\DoctrineMcp\Query\ReadOnlySession;
 use Jul6Art\DoctrineMcp\Tests\DatabaseCase;
 use Jul6Art\DoctrineMcp\Tests\Fixtures\Entity\Customer;
+use Jul6Art\DoctrineMcp\Tests\Fixtures\TenantFilter;
 use Jul6Art\DoctrineMcp\Tests\Fixtures\TestKernel;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
 
 /**
  * On real servers, with an account that may do anything: each barrier has to hold without the two others.
@@ -54,6 +56,25 @@ final class ExplainTest extends DatabaseCase
         self::assertSame('database_error', $this->answer($kernel, 'explain', ['sql' => 'SELECT * FROM nowhere'])['error']['code']);
 
         self::assertStringContainsString('an account that can write', (string) preg_replace('/\s+/', ' ', $this->console($kernel, 'doctrine-mcp:about')->getDisplay()));
+    }
+
+    #[DataProvider('provideServers')]
+    public function testThePlanSaysWhichFilterItLacks(string $variable): void
+    {
+        $url = $this->url($variable);
+        self::reset($url);
+        $kernel = $this->boot(new TestKernel(['explain' => ['enabled' => true]], url: $url, build: static function (ContainerBuilder $container): void {
+            $container->loadFromExtension('doctrine', ['orm' => ['entity_managers' => ['default' => ['filters' => ['tenant' => ['class' => TenantFilter::class, 'enabled' => false]]]]]]);
+        }));
+        $registry = $kernel->getContainer()->get('doctrine');
+        self::assertInstanceOf(ManagerRegistry::class, $registry);
+        $manager = $registry->getManager();
+        self::assertInstanceOf(EntityManagerInterface::class, $manager);
+        new SchemaTool($manager)->createSchema([$manager->getClassMetadata(Customer::class)]);
+
+        $answer = $this->answer($kernel, 'explain', ['dql' => 'SELECT c FROM '.Customer::class.' c']);
+        self::assertTrue($answer['ok'], json_encode($answer, \JSON_THROW_ON_ERROR));
+        self::assertStringContainsString('so not in this SQL: tenant', implode(' ', $answer['hints']));
     }
 
     /**
