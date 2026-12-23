@@ -47,7 +47,7 @@ final class MappingReader
                 continue;
             }
             $filters = $this->filters($manager);
-            foreach ($manager->getMetadataFactory()->getAllMetadata() as $metadata) {
+            foreach (FreshMetadata::of($manager)->getMetadataFactory()->getAllMetadata() as $metadata) {
                 if (!$metadata->isMappedSuperclass && !$metadata->isEmbeddedClass) {
                     $entities[] = $this->entity((string) $name, $metadata, $filters);
                 }

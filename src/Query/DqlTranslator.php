@@ -22,6 +22,8 @@ final readonly class DqlTranslator
     {
         $name = $this->managers->name($manager);
         $query = $this->managers->get($name)->createQuery($dql);
+        // The SQL cached before the mapping changed would come back.
+        $query->useQueryCache(false);
         $found = new CollectedEntities();
         $walkers = $query->getHint(Query::HINT_CUSTOM_TREE_WALKERS);
         $query->setHint(EntityCollector::HINT, $found);

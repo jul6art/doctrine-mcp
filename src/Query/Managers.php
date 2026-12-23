@@ -6,6 +6,7 @@ namespace Jul6Art\DoctrineMcp\Query;
 
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\Persistence\ManagerRegistry;
+use Jul6Art\DoctrineMcp\Mapping\FreshMetadata;
 use Jul6Art\DoctrineMcp\Tool\ToolException;
 
 final readonly class Managers
@@ -32,6 +33,6 @@ final readonly class Managers
             throw new ToolException('unknown_manager', \sprintf('"%s" is not an entity manager of the ORM.', $name), 'Use another one.');
         }
 
-        return $manager;
+        return FreshMetadata::of($manager);
     }
 }

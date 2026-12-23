@@ -13,7 +13,7 @@ final readonly class TestProject
 {
     public string $directory;
 
-    public function __construct(string $extra = '')
+    public function __construct(string $extra = '', string $orm = '[]')
     {
         $this->directory = sys_get_temp_dir().'/doctrine-mcp project-'.getmypid().'-'.bin2hex(random_bytes(4));
         $autoload = var_export(__DIR__.'/../vendor/autoload.php', true);
@@ -45,7 +45,7 @@ final readonly class TestProject
                 private function configureContainer(ContainerConfigurator \$container): void
                 {
                     \$container->extension('framework', ['secret' => 'x', 'http_method_override' => false, 'handle_all_throwables' => true, 'php_errors' => ['log' => true]]);
-                    \$container->extension('doctrine', ['dbal' => ['url' => 'pdo-sqlite:///'.dirname(__DIR__).'/app.db'], 'orm' => ['mappings' => ['App' => ['type' => 'attribute', 'dir' => __DIR__.'/Entity', 'prefix' => 'App\\Entity', 'is_bundle' => false]]]]);
+                    \$container->extension('doctrine', ['dbal' => ['url' => 'pdo-sqlite:///'.dirname(__DIR__).'/app.db'], 'orm' => {$orm} + ['mappings' => ['App' => ['type' => 'attribute', 'dir' => __DIR__.'/Entity', 'prefix' => 'App\\Entity', 'is_bundle' => false]]]]);
                     {$extra}
                 }
             }

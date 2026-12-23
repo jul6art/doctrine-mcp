@@ -76,7 +76,7 @@ Always up to date
 -----------------
 
 The server never boots your application. Each call runs a short console command, so an entity changed a second ago is
-described as it is now, and a syntax error in your code gives an error message instead of a dead server.
+described as it is now, even with a metadata cache that outlives the request, and a syntax error in your code gives an error message instead of a dead server.
 
 Configuration
 -------------

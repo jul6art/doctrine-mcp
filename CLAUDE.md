@@ -32,5 +32,6 @@ Read-only MCP server that explains the Doctrine model of a Symfony application t
 
 - `IntegrationPass` stays in `TYPE_BEFORE_OPTIMIZATION`, priority 200. Below 100, the container opens the class of a bridge
   whose package is missing. Declare a bridge explicitly, never with `resource:`.
+- Get an entity manager through `Managers` or `FreshMetadata`: a persistent cache would describe an old mapping.
 - `EXPLAIN ANALYZE` runs the query, even a `DELETE`. On PostgreSQL, a `WITH` can contain a `DELETE`.
 - Do not add `symfony/flex` here: its recipes would write a `src/Kernel.php`.

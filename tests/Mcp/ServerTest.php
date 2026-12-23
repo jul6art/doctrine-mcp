@@ -63,6 +63,27 @@ final class ServerTest extends TestCase
         self::assertStringContainsString('"property":"title","column":"titre"', $after['text']);
     }
 
+    /**
+     * Doctrine never looks at the date of the files behind its cache.
+     */
+    public function testAChangeIsSeenBehindACacheThatOutlivesTheProcess(): void
+    {
+        $this->project->remove();
+        $pool = "['type' => 'pool', 'pool' => 'cache.app']";
+        $this->project = new TestProject(orm: "['metadata_cache_driver' => {$pool}, 'query_cache_driver' => {$pool}]");
+        $this->project->entity("#[ORM\\Column(name: 'titre')] public string \$title = '';");
+        // The application fills its cache, as a request does.
+        new Process([\PHP_BINARY, 'bin/console', 'doctrine:mapping:info'], $this->project->directory)->mustRun();
+
+        $this->open();
+        self::assertStringContainsString('"column":"titre"', $this->describeBook()['text']);
+        self::assertStringContainsString('titre', $this->titleQuery());
+        $this->project->entity("#[ORM\\Column(name: 'intitule')] public string \$title = '';");
+
+        self::assertStringContainsString('"column":"intitule"', $this->describeBook()['text']);
+        self::assertStringContainsString('intitule', $this->titleQuery());
+    }
+
     public function testABrokenApplicationIsReportedAndTheServerLivesOn(): void
     {
         $kernel = (string) file_get_contents($this->project->directory.'/src/Kernel.php');
@@ -91,6 +112,14 @@ final class ServerTest extends TestCase
         $this->open();
 
         self::assertSame(array_keys(ToolCatalog::all()), array_column($this->ask('tools/list', new \stdClass())['tools'], 'name'));
+    }
+
+    private function titleQuery(): string
+    {
+        $text = $this->ask('tools/call', ['name' => 'dql_to_sql', 'arguments' => ['dql' => 'SELECT b.title FROM App\Entity\Book b']])['content'][0]['text'];
+        self::assertIsString($text);
+
+        return $text;
     }
 
     /**
