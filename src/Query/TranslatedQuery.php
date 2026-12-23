@@ -4,13 +4,15 @@ declare(strict_types=1);
 
 namespace Jul6Art\DoctrineMcp\Query;
 
+use Jul6Art\DoctrineMcp\Mapping\FilterReader;
+
 final readonly class TranslatedQuery
 {
     /**
-     * @param list<string>                                                                                                                                                  $sql
-     * @param array<int|string, list<int>>                                                                                                                                  $parameters the positions of each DQL parameter in the SQL
-     * @param list<array{entity: class-string, alias: string, filters: list<array{name: string, class: string, condition: string, resolved?: false, enabled_by?: string}>}> $entities
-     * @param list<array{name: string, class: string, enabled: bool, would_add?: list<array{alias: string, condition: string, resolved?: false}>}>                          $notApplied the filters that leave no trace in the SQL
+     * @param list<string>                                                                                                                                                                              $sql
+     * @param array<int|string, list<int>>                                                                                                                                                              $parameters the positions of each DQL parameter in the SQL
+     * @param list<array{entity: class-string, alias: string, filters: list<array{name: string, class: string, condition: string, resolved?: false, missing_parameter?: string, enabled_by?: string}>}> $entities
+     * @param list<array{name: string, class: string, enabled: bool, would_add?: list<array{alias: string, condition: string, resolved?: false, missing_parameter?: string}>}>                          $notApplied the filters that leave no trace in the SQL
      */
     public function __construct(
         public array $sql,
@@ -51,12 +53,10 @@ final readonly class TranslatedQuery
     }
 
     /**
-     * With its class: a filter is declared in the configuration of Doctrine, and nothing in the mapping leads to it.
-     *
-     * @param \Closure(array{name: string, class: string, enabled: bool, would_add?: list<array{alias: string, condition: string, resolved?: false}>}): bool $which
+     * @param \Closure(array{name: string, class: string, enabled: bool, would_add?: list<array{alias: string, condition: string, resolved?: false, missing_parameter?: string}>}): bool $which
      */
     private function named(\Closure $which): string
     {
-        return implode(', ', array_map(static fn (array $filter): string => \sprintf('%s (%s)', $filter['name'], $filter['class']), array_filter($this->notApplied, $which)));
+        return implode(', ', array_map(static fn (array $filter): string => FilterReader::label($filter['name'], $filter['class'], array_column($filter['would_add'] ?? [], 'missing_parameter')[0] ?? null), array_filter($this->notApplied, $which)));
     }
 }

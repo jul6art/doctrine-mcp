@@ -54,7 +54,7 @@ final readonly class DqlTranslator
     }
 
     /**
-     * @return list<array{entity: class-string, alias: string, filters: list<array{name: string, class: string, condition: string, resolved?: false, enabled_by?: string}>}>
+     * @return list<array{entity: class-string, alias: string, filters: list<array{name: string, class: string, condition: string, resolved?: false, missing_parameter?: string, enabled_by?: string}>}>
      */
     private function entities(CollectedEntities $found, string $manager): array
     {
@@ -69,7 +69,7 @@ final readonly class DqlTranslator
     /**
      * The SQL without the condition would look right and return rows that the application hides.
      *
-     * @param list<array{entity: class-string, alias: string, filters: list<array{name: string, class: string, condition: string, resolved?: false, enabled_by?: string}>}> $entities
+     * @param list<array{entity: class-string, alias: string, filters: list<array{name: string, class: string, condition: string, resolved?: false, missing_parameter?: string, enabled_by?: string}>}> $entities
      */
     private function refuseUnresolved(array $entities, ?\Throwable $previous = null): void
     {
@@ -77,7 +77,7 @@ final readonly class DqlTranslator
         foreach ($entities as $entity) {
             foreach ($entity['filters'] as $filter) {
                 if (isset($filter['resolved'])) {
-                    $names[] = \sprintf('"%s" on %s as "%s" (%s)', $filter['name'], $entity['entity'], $entity['alias'], $filter['class']);
+                    $names[] = \sprintf('%s on %s as "%s"', FilterReader::label($filter['name'], $filter['class'], $filter['missing_parameter'] ?? null), $entity['entity'], $entity['alias']);
                 }
             }
         }

@@ -27,7 +27,7 @@ final readonly class FilterReader
     /**
      * @param class-string $class
      *
-     * @return list<array{name: string, class: string, condition: string, resolved?: false, enabled_by?: string}> "resolved" is there when the condition is unknown, "enabled_by" when it is not the application that enables it
+     * @return list<array{name: string, class: string, condition: string, resolved?: false, missing_parameter?: string, enabled_by?: string}> "resolved" is there when the condition is unknown, "enabled_by" when it is not the application that enables it
      */
     public function on(string $class, string $manager, string $alias = 'alias'): array
     {
@@ -54,7 +54,7 @@ final readonly class FilterReader
      *
      * @param list<array{entity: class-string, alias: string}> $entities
      *
-     * @return list<array{name: string, class: string, enabled: bool, would_add?: list<array{alias: string, condition: string, resolved?: false}>}>
+     * @return list<array{name: string, class: string, enabled: bool, would_add?: list<array{alias: string, condition: string, resolved?: false, missing_parameter?: string}>}>
      */
     public function notApplied(array $entities, string $manager): array
     {
@@ -86,9 +86,18 @@ final readonly class FilterReader
     }
 
     /**
+     * A filter as every message writes it. The class is where to look: a filter is declared in the configuration of
+     * Doctrine, and nothing in the mapping leads to it.
+     */
+    public static function label(string $name, string $class, ?string $missingParameter = null): string
+    {
+        return \sprintf('%s (%s%s)', $name, $class, null === $missingParameter ? '' : \sprintf(', parameter "%s" not set', $missingParameter));
+    }
+
+    /**
      * @param class-string $class
      *
-     * @return array{condition: string, resolved?: false}
+     * @return array{condition: string, resolved?: false, missing_parameter?: string}
      */
     private function condition(SQLFilter $filter, EntityManagerInterface $manager, string $class, string $alias): array
     {
@@ -103,9 +112,13 @@ final readonly class FilterReader
         } catch (ConnectionException) {
             // Quoting the value of a parameter opens the connection.
             return ['condition' => 'unknown: the filter needs the database, which does not answer', 'resolved' => false];
-        } catch (\Throwable) {
-            // Usually a parameter that the application only sets during a request.
-            return ['condition' => 'unknown: the filter needs a parameter that is not set here', 'resolved' => false];
+        } catch (\Throwable $exception) {
+            // Usually a parameter that the application only sets during a request. Only the message of Doctrine names it.
+            if (1 === preg_match("/^Parameter '(.+)' does not exist\\.$/", $exception->getMessage(), $match)) {
+                return ['condition' => \sprintf('unknown: the filter needs its parameter "%s", which is not set here', $match[1]), 'resolved' => false, 'missing_parameter' => $match[1]];
+            }
+
+            return ['condition' => 'unknown: the filter fails here, usually because it waits for a value that is only set during a request', 'resolved' => false];
         }
     }
 }

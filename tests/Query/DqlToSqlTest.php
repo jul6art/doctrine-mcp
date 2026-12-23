@@ -63,7 +63,7 @@ final class DqlToSqlTest extends KernelCase
         $answer = $this->answer($kernel, 'dql_to_sql', ['dql' => 'SELECT i FROM '.Invoice::class.' i JOIN i.customer c']);
 
         self::assertSame('unresolved_filter', $answer['error']['code']);
-        self::assertStringContainsString('"tenant" on '.Customer::class, $answer['error']['message']);
+        self::assertStringContainsString('tenant ('.TenantFilter::class.', parameter "tenant" not set) on '.Customer::class, $answer['error']['message']);
         self::assertStringNotContainsString('SELECT', json_encode($answer, \JSON_THROW_ON_ERROR));
         self::assertStringContainsString(TenantFilter::class, $answer['error']['message']);
         self::assertSame('unresolved_filter', $this->answer($kernel, 'dql_to_sql', ['dql' => 'SELECT c FROM '.Customer::class.' c'])['error']['code']);
@@ -100,9 +100,9 @@ final class DqlToSqlTest extends KernelCase
             'name' => 'tenant',
             'class' => TenantFilter::class,
             'enabled' => false,
-            'would_add' => [['alias' => 'c', 'condition' => 'unknown: the filter needs a parameter that is not set here', 'resolved' => false]],
+            'would_add' => [['alias' => 'c', 'condition' => 'unknown: the filter needs its parameter "tenant", which is not set here', 'resolved' => false, 'missing_parameter' => 'tenant']],
         ]], $answer['data']['filters_not_applied']);
-        self::assertStringContainsString('so not in this SQL: tenant ('.TenantFilter::class.')', implode(' ', $answer['hints']));
+        self::assertStringContainsString('so not in this SQL: tenant ('.TenantFilter::class.', parameter "tenant" not set)', implode(' ', $answer['hints']));
 
         // Asking the filter did not enable it.
         self::assertStringNotContainsString('tenant_id', $this->data($kernel, 'dql_to_sql', ['dql' => 'SELECT c FROM '.Customer::class.' c'])['sql']);
@@ -204,7 +204,7 @@ final class DqlToSqlTest extends KernelCase
         $answer = $this->answer($this->kernel(['class' => TenantFilter::class, 'enabled' => false], config: ['filters' => ['tenant' => $values]]), 'dql_to_sql', $input);
 
         self::assertStringNotContainsString('tenant_id', $answer['data']['sql']);
-        self::assertStringContainsString('so not in this SQL: tenant ('.TenantFilter::class.')', implode(' ', $answer['hints']));
+        self::assertStringContainsString('so not in this SQL: tenant ('.TenantFilter::class.', parameter "tenant" not set)', implode(' ', $answer['hints']));
 
         $kernel = $this->kernel(['class' => TenantFilter::class, 'enabled' => true], config: ['filters' => ['tenant' => $values]]);
         self::assertSame('unresolved_filter', $this->answer($kernel, 'dql_to_sql', $input)['error']['code']);
@@ -219,13 +219,56 @@ final class DqlToSqlTest extends KernelCase
         }
     }
 
+    /**
+     * The developer gave a value, and the filter still waits: the name of the parameter shows the difference.
+     */
+    public function testAMisspelledParameterIsSeen(): void
+    {
+        $kernel = $this->kernel(['class' => TenantFilter::class, 'enabled' => false], config: ['filters' => ['tenant' => ['tenant_id' => 42]]]);
+        $error = $this->answer($kernel, 'dql_to_sql', ['dql' => 'SELECT c FROM '.Customer::class.' c'])['error'];
+
+        self::assertSame('unresolved_filter', $error['code']);
+        self::assertStringContainsString('parameter "tenant" not set', $error['message']);
+    }
+
+    /**
+     * One value where the filter reads a list: no parameter is missing, so none is named.
+     */
+    public function testAFilterThatFailsForAnotherReason(): void
+    {
+        $kernel = $this->kernel(['class' => TenantsFilter::class, 'enabled' => false], config: ['filters' => ['tenant' => ['tenants' => 7]]]);
+        $message = $this->answer($kernel, 'dql_to_sql', ['dql' => 'SELECT c FROM '.Customer::class.' c'])['error']['message'];
+
+        self::assertStringContainsString('tenant ('.TenantsFilter::class.') on '.Customer::class.' as "c"', $message);
+        $filters = array_column($this->data($kernel, 'describe_entity', ['entity' => 'Customer'])['sql_filters'], null, 'name');
+        self::assertStringStartsWith('unknown: the filter fails here', $filters['tenant']['condition']);
+        self::assertArrayNotHasKey('missing_parameter', $filters['tenant']);
+    }
+
+    /**
+     * A filter has one set of values for the whole query: what differs from one alias to the other is the filter.
+     */
+    public function testOneFilterHasItsValueAndTheOtherWaits(): void
+    {
+        $kernel = $this->boot(new TestKernel(['filters' => ['tenant' => ['tenant' => 42]]], url: 'pdo-sqlite:///:memory:', build: static function (ContainerBuilder $container): void {
+            $container->loadFromExtension('doctrine', ['orm' => ['entity_managers' => ['default' => ['filters' => [
+                'tenant' => ['class' => TenantFilter::class, 'enabled' => false],
+                'tenants' => ['class' => TenantsFilter::class, 'enabled' => true],
+            ]]]]]);
+        }));
+        $message = $this->answer($kernel, 'dql_to_sql', ['dql' => 'SELECT c FROM '.Customer::class.' c'])['error']['message'];
+
+        self::assertStringContainsString('tenants ('.TenantsFilter::class.', parameter "tenants" not set)', $message);
+        self::assertStringNotContainsString(TenantFilter::class, $message);
+    }
+
     public function testEveryAliasThatLacksTheValueIsNamed(): void
     {
         $kernel = $this->kernel(['class' => TenantFilter::class, 'enabled' => true]);
         $message = $this->answer($kernel, 'dql_to_sql', ['dql' => 'SELECT a FROM '.Customer::class.' a, '.Customer::class.' b'])['error']['message'];
 
-        self::assertStringContainsString('"tenant" on '.Customer::class.' as "a"', $message);
-        self::assertStringContainsString('"tenant" on '.Customer::class.' as "b"', $message);
+        self::assertStringContainsString('tenant ('.TenantFilter::class.', parameter "tenant" not set) on '.Customer::class.' as "a"', $message);
+        self::assertStringContainsString('tenant ('.TenantFilter::class.', parameter "tenant" not set) on '.Customer::class.' as "b"', $message);
     }
 
     public function testAFilterThatDoesNotExistStopsTheContainer(): void
