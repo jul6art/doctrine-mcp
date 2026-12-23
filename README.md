@@ -10,11 +10,12 @@ Doctrine MCP server
     <img src="https://img.shields.io/static/v1?label=stable&message=v1.0.0&color=0ea5e9" alt="Version">
 </p>
 
+**Read-only.** It never writes, and it returns the structure of your model, **never a row of your tables**.
+
 A database MCP server sees tables. A coding agent that writes Symfony code needs the **mapping**: which property hides behind
 `num_fac`, what a relation cascades to, which filter is active, which listener writes behind its back.
 
-`doctrine-mcp` reads all of it from the ORM and answers in short, structured replies. It returns the structure of your
-model, **never a row of your tables**.
+`doctrine-mcp` reads all of it from the ORM and answers in short, structured replies.
 
 Requirements
 ------------
