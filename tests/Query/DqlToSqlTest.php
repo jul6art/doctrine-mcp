@@ -191,6 +191,34 @@ final class DqlToSqlTest extends KernelCase
         }
     }
 
+    /**
+     * @param array<string, mixed> $values
+     */
+    #[TestWith([['tenant' => '']])]
+    #[TestWith([['tenant' => '  ']])]
+    #[TestWith([['tenant' => ['7', '']]])]
+    #[TestWith([['tenant' => 7, 'other' => '']])]
+    public function testABlankValueIsNotAValue(array $values): void
+    {
+        $input = ['dql' => 'SELECT c FROM '.Customer::class.' c'];
+        $answer = $this->answer($this->kernel(['class' => TenantFilter::class, 'enabled' => false], config: ['filters' => ['tenant' => $values]]), 'dql_to_sql', $input);
+
+        self::assertStringNotContainsString('tenant_id', $answer['data']['sql']);
+        self::assertStringContainsString('so not in this SQL: tenant ('.TenantFilter::class.')', implode(' ', $answer['hints']));
+
+        $kernel = $this->kernel(['class' => TenantFilter::class, 'enabled' => true], config: ['filters' => ['tenant' => $values]]);
+        self::assertSame('unresolved_filter', $this->answer($kernel, 'dql_to_sql', $input)['error']['code']);
+    }
+
+    public function testFalseAndZeroAreValues(): void
+    {
+        foreach ([false, 0, '0'] as $value) {
+            $kernel = $this->kernel(['class' => TenantFilter::class, 'enabled' => false], config: ['filters' => ['tenant' => ['tenant' => $value]]]);
+
+            self::assertStringContainsString("tenant_id = '0'", $this->data($kernel, 'dql_to_sql', ['dql' => 'SELECT c FROM '.Customer::class.' c'])['sql']);
+        }
+    }
+
     public function testEveryAliasThatLacksTheValueIsNamed(): void
     {
         $kernel = $this->kernel(['class' => TenantFilter::class, 'enabled' => true]);

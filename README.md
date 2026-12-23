@@ -107,7 +107,7 @@ doctrine_mcp:
 Without `filters`, a multi-tenant query has no SQL when its filter is enabled without a value, or a warning when the filter is
 not enabled. With it, the SQL is the one your application sends for that tenant, and the reply names the filters enabled this
 way. The value is written by you, never by the agent. `'%env(default::DOCTRINE_MCP_TENANT)%'` reads it from the environment of
-the console; while the variable is not set, the filter stays as your application has it.
+the console; while the variable is not set, or blank, the filter stays as your application has it.
 
 ⚠️ Give `explain.connection` a database account **without write privileges**. The package refuses anything but a single
 `SELECT` and rolls its transaction back, but the account is the barrier that does not depend on our code.

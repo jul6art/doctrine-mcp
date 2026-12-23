@@ -20,17 +20,21 @@ final readonly class FilterValues
     private array $values;
 
     /**
-     * @param array<string, array<string, scalar|list<scalar>|null>> $values null when an environment variable is not set
+     * @param array<string, array<string, scalar|list<scalar>|null>> $values null or blank when an environment variable is not set
      */
     public function __construct(array $values = [])
     {
         $given = [];
         foreach ($values as $name => $parameters) {
-            $set = array_filter($parameters, static fn (mixed $value): bool => null !== $value);
-            // Half of its values would make a condition that nobody asked for: the filter stays as the application has it.
-            if (\count($set) === \count($parameters)) {
-                $given[$name] = $set;
+            $set = [];
+            foreach ($parameters as $parameter => $value) {
+                if (!self::isGiven($value)) {
+                    // Half of its values would make a condition that nobody asked for: the filter stays as the application has it.
+                    continue 2;
+                }
+                $set[$parameter] = \is_array($value) ? array_map(self::written(...), $value) : self::written($value);
             }
+            $given[$name] = $set;
         }
         $this->values = $given;
     }
@@ -56,6 +60,30 @@ final readonly class FilterValues
         }
 
         return $manager;
+    }
+
+    /**
+     * A blank value would give a condition that looks right and finds the rows of nobody.
+     *
+     * @param scalar|list<scalar>|null $value
+     *
+     * @phpstan-assert-if-true scalar|list<scalar> $value
+     */
+    private static function isGiven(mixed $value): bool
+    {
+        if (\is_array($value)) {
+            return [] !== $value && array_all($value, self::isGiven(...));
+        }
+
+        return null !== $value && (!\is_string($value) || '' !== trim($value));
+    }
+
+    /**
+     * Doctrine writes false as an empty string.
+     */
+    private static function written(string|int|float|bool $value): string|int|float
+    {
+        return \is_bool($value) ? (int) $value : $value;
     }
 
     public function has(string $name): bool
