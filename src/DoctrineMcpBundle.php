@@ -8,6 +8,7 @@ use Jul6Art\DoctrineMcp\Bridge\Symfony\ConfiguredFiltersPass;
 use Jul6Art\DoctrineMcp\Bridge\Symfony\EventListenerPass;
 use Jul6Art\DoctrineMcp\Bridge\Symfony\IntegrationPass;
 use Jul6Art\DoctrineMcp\Mapping\EntityEnricherInterface;
+use Jul6Art\DoctrineMcp\Mapping\FilterValues;
 use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
 use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -35,6 +36,20 @@ final class DoctrineMcpBundle extends AbstractBundle
         }
         $integrations->end()->end();
 
+        // The names are kept as written, and "name" itself may be a parameter of a filter.
+        $root->arrayNode('filters')
+            ->info('The SQL filters that the application only enables during a request, with the values it gives them, by filter then by parameter. Only our tools see them.')
+            ->example(['tenant' => ['tenant_id' => '%env(default::DOCTRINE_MCP_TENANT)%']])
+            ->normalizeKeys(false)
+            ->useAttributeAsKey('doctrine_mcp_filter')
+            ->arrayPrototype()
+                ->normalizeKeys(false)
+                ->useAttributeAsKey('doctrine_mcp_parameter')
+                ->variablePrototype()
+                    ->validate()
+                        ->ifTrue(static fn (mixed $value): bool => \is_array($value) ? [] === $value || !array_is_list($value) || array_any($value, static fn (mixed $item): bool => !\is_scalar($item)) : null !== $value && !\is_scalar($value))
+                        ->thenInvalid('A SQL filter takes a scalar or a list of scalars, not %s.');
+
         $explain = $root->arrayNode('explain')->canBeEnabled()->children();
         $explain->scalarNode('connection')
             ->info('The DBAL connection whose settings are used. Give it an account without write privileges.')
@@ -46,7 +61,7 @@ final class DoctrineMcpBundle extends AbstractBundle
     }
 
     /**
-     * @param array{integrations: array<string, 'auto'|bool>, explain: array{enabled: bool, connection: string|null, timeout: int}} $config
+     * @param array{integrations: array<string, 'auto'|bool>, filters: array<string, array<string, scalar|list<scalar>|null>>, explain: array{enabled: bool, connection: string|null, timeout: int}} $config
      */
     #[\Override]
     public function loadExtension(array $config, ContainerConfigurator $container, ContainerBuilder $builder): void
@@ -55,6 +70,7 @@ final class DoctrineMcpBundle extends AbstractBundle
         $builder->setParameter(IntegrationPass::STATES, []);
         $builder->setParameter(EventListenerPass::PARAMETER, []);
         $builder->setParameter(ConfiguredFiltersPass::PARAMETER, []);
+        $builder->setParameter(FilterValues::PARAMETER, $config['filters']);
         $builder->registerForAutoconfiguration(EntityEnricherInterface::class)->addTag('doctrine_mcp.enricher');
 
         $container->import('../config/services.php');

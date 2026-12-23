@@ -16,6 +16,7 @@ use Jul6Art\DoctrineMcp\Integration\IntegrationReport;
 use Jul6Art\DoctrineMcp\Mapping\DescribeEntityTool;
 use Jul6Art\DoctrineMcp\Mapping\EntityFinder;
 use Jul6Art\DoctrineMcp\Mapping\FilterReader;
+use Jul6Art\DoctrineMcp\Mapping\FilterValues;
 use Jul6Art\DoctrineMcp\Mapping\FindColumnTool;
 use Jul6Art\DoctrineMcp\Mapping\ListEntitiesTool;
 use Jul6Art\DoctrineMcp\Mapping\MappingReader;
@@ -38,11 +39,12 @@ return static function (ContainerConfigurator $container): void {
     $services = $container->services();
 
     $services->set(MappingReader::class)->args([service('doctrine')]);
-    $services->set(FilterReader::class)->args([service('doctrine'), param(ConfiguredFiltersPass::PARAMETER)]);
+    $services->set(FilterValues::class)->args([param(FilterValues::PARAMETER)]);
+    $services->set(FilterReader::class)->args([service('doctrine'), param(ConfiguredFiltersPass::PARAMETER), service(FilterValues::class)]);
     $services->set(EntityFinder::class)->args([service(MappingReader::class)]);
     $services->set(DatabaseWriters::class)->args([service('doctrine')]);
     $services->set(Managers::class)->args([service('doctrine')]);
-    $services->set(DqlTranslator::class)->args([service(Managers::class), service(FilterReader::class)]);
+    $services->set(DqlTranslator::class)->args([service(Managers::class), service(FilterReader::class), service(FilterValues::class)]);
 
     $services->set(ListEntitiesTool::class)->args([service(MappingReader::class)])->tag('doctrine_mcp.tool');
     $services->set(DescribeEntityTool::class)

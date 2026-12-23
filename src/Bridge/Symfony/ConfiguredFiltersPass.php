@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Jul6Art\DoctrineMcp\Bridge\Symfony;
 
 use Doctrine\ORM\Query\Filter\SQLFilter;
+use Jul6Art\DoctrineMcp\Mapping\FilterValues;
+use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
@@ -45,5 +47,13 @@ final class ConfiguredFiltersPass implements CompilerPassInterface
         }
 
         $container->setParameter(self::PARAMETER, $filters);
+
+        // A misspelled name would leave the filter without its value, and nobody would know why.
+        /** @var array<string, mixed> $values */
+        $values = $container->getParameter(FilterValues::PARAMETER);
+        $names = array_keys(array_merge(...array_values($filters)));
+        foreach (array_diff(array_keys($values), $names) as $unknown) {
+            throw new InvalidConfigurationException(\sprintf('doctrine_mcp.filters: there is no SQL filter named "%s". Filters: %s.', $unknown, [] === $names ? 'none' : implode(', ', $names)));
+        }
     }
 }

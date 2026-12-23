@@ -32,7 +32,7 @@ final readonly class DqlToSqlTool implements ToolInterface
         if ([] !== $filtered) {
             $hints[] = 'SQL filters are active: the conditions they add are not written in the DQL, and rows are left out.';
         }
-        $hints = [...$hints, ...$query->leftOut()];
+        $hints = [...$hints, ...$query->filterHints()];
         if (!$query->select) {
             $hints[] = 'A bulk UPDATE or DELETE runs no lifecycle callback and no Doctrine listener, and leaves the entities already loaded unchanged.';
         }

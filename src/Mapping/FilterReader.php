@@ -20,13 +20,14 @@ final readonly class FilterReader
     public function __construct(
         private ManagerRegistry $registry,
         private array $configured = [],
+        private FilterValues $values = new FilterValues(),
     ) {
     }
 
     /**
      * @param class-string $class
      *
-     * @return list<array{name: string, class: string, condition: string, resolved?: false}> "resolved" is there when the condition is unknown
+     * @return list<array{name: string, class: string, condition: string, resolved?: false, enabled_by?: string}> "resolved" is there when the condition is unknown, "enabled_by" when it is not the application that enables it
      */
     public function on(string $class, string $manager, string $alias = 'alias'): array
     {
@@ -34,12 +35,13 @@ final readonly class FilterReader
         if (!$entityManager instanceof EntityManagerInterface) {
             return [];
         }
+        $this->values->applyTo($entityManager);
 
         $filters = [];
         foreach ($entityManager->getFilters()->getEnabledFilters() as $name => $filter) {
             $condition = $this->condition($filter, $entityManager, $class, $alias);
             if ('' !== $condition['condition']) {
-                $filters[] = ['name' => (string) $name, 'class' => $filter::class] + $condition;
+                $filters[] = ['name' => (string) $name, 'class' => $filter::class] + $condition + ($this->values->has((string) $name) ? ['enabled_by' => FilterValues::PARAMETER] : []);
             }
         }
 
@@ -60,6 +62,7 @@ final readonly class FilterReader
         if (!$entityManager instanceof EntityManagerInterface) {
             return [];
         }
+        $this->values->applyTo($entityManager);
 
         $enabled = $entityManager->getFilters()->getEnabledFilters();
         $filters = [];

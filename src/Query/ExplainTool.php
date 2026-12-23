@@ -47,14 +47,14 @@ final readonly class ExplainTool implements ToolInterface
         }
 
         $values = $input->scalars('parameters');
-        $leftOut = [];
+        $filterHints = [];
         if (null !== $dql) {
             $query = $this->translator->translate($dql, $input->text('manager'));
             if (!$query->select || 1 !== \count($query->sql)) {
                 throw new ToolException('not_a_select', 'Only one SELECT can be explained.', 'To see a write, explain the SELECT with the same WHERE.');
             }
             $sql = $query->sql[0];
-            $leftOut = $query->leftOut();
+            $filterHints = $query->filterHints();
             $values = $this->positioned($query, $values);
         } else {
             $sql = rtrim((string) $sql, "; \t\r\n");
@@ -89,7 +89,7 @@ final readonly class ExplainTool implements ToolInterface
         return new ToolResult(
             ['sql' => $sql],
             ['plan' => PlanCleaner::clean($decoded ?? $plan)],
-            ['The figures are estimates: the query was not executed. On a nearly empty database, the plan says little about production.', 'Literals are replaced by ? in the plan: the database may have read them in a row.', ...$leftOut],
+            ['The figures are estimates: the query was not executed. On a nearly empty database, the plan says little about production.', 'Literals are replaced by ? in the plan: the database may have read them in a row.', ...$filterHints],
         );
     }
 

@@ -9,6 +9,7 @@ use Doctrine\ORM\Query;
 use Doctrine\ORM\Query\Parser;
 use Doctrine\ORM\Query\QueryException;
 use Jul6Art\DoctrineMcp\Mapping\FilterReader;
+use Jul6Art\DoctrineMcp\Mapping\FilterValues;
 use Jul6Art\DoctrineMcp\Security\Redactor;
 use Jul6Art\DoctrineMcp\Tool\ToolException;
 
@@ -17,13 +18,14 @@ final readonly class DqlTranslator
     public function __construct(
         private Managers $managers,
         private FilterReader $filters,
+        private FilterValues $values,
     ) {
     }
 
     public function translate(string $dql, ?string $manager): TranslatedQuery
     {
         $name = $this->managers->name($manager);
-        $query = $this->managers->get($name)->createQuery($dql);
+        $query = $this->values->applyTo($this->managers->get($name))->createQuery($dql);
         // The SQL cached before the mapping changed would come back.
         $query->useQueryCache(false);
         $found = new CollectedEntities();
@@ -52,7 +54,7 @@ final readonly class DqlTranslator
     }
 
     /**
-     * @return list<array{entity: class-string, alias: string, filters: list<array{name: string, class: string, condition: string, resolved?: false}>}>
+     * @return list<array{entity: class-string, alias: string, filters: list<array{name: string, class: string, condition: string, resolved?: false, enabled_by?: string}>}>
      */
     private function entities(CollectedEntities $found, string $manager): array
     {
@@ -67,7 +69,7 @@ final readonly class DqlTranslator
     /**
      * The SQL without the condition would look right and return rows that the application hides.
      *
-     * @param list<array{entity: class-string, alias: string, filters: list<array{name: string, class: string, condition: string, resolved?: false}>}> $entities
+     * @param list<array{entity: class-string, alias: string, filters: list<array{name: string, class: string, condition: string, resolved?: false, enabled_by?: string}>}> $entities
      */
     private function refuseUnresolved(array $entities, ?\Throwable $previous = null): void
     {
@@ -75,7 +77,7 @@ final readonly class DqlTranslator
         foreach ($entities as $entity) {
             foreach ($entity['filters'] as $filter) {
                 if (isset($filter['resolved'])) {
-                    $names[$filter['name']] = \sprintf('"%s" on %s', $filter['name'], $entity['entity']);
+                    $names[$filter['name']] = \sprintf('"%s" on %s (%s)', $filter['name'], $entity['entity'], $filter['class']);
                 }
             }
         }
@@ -83,7 +85,7 @@ final readonly class DqlTranslator
             return;
         }
 
-        throw new ToolException('unresolved_filter', 'A SQL filter is enabled, but its condition is unknown here: '.implode(', ', $names).'.', 'No SQL is given: without this condition, it would return rows that the application hides. The value is usually set during a request. Do not run this query without adding the condition yourself.', $previous instanceof \Throwable ? ['message' => Redactor::clean($previous->getMessage())] : [], $previous);
+        throw new ToolException('unresolved_filter', 'A SQL filter is enabled, but its condition is unknown here: '.implode(', ', $names).'.', 'No SQL is given: without this condition, it would return rows that the application hides. The value is usually set during a request; the developer can give one to doctrine-mcp, in doctrine_mcp.filters. Do not run this query without adding the condition yourself.', $previous instanceof \Throwable ? ['message' => Redactor::clean($previous->getMessage())] : [], $previous);
     }
 
     private function invalid(string $dql, QueryException $exception): ToolException

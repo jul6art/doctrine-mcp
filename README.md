@@ -93,11 +93,21 @@ doctrine_mcp:
     integrations:
         # auto (default): used when present. true: required, the container fails to compile without it. false: never.
         devtools: auto
+    # The SQL filters that your application only enables during a request. Only the tools of doctrine-mcp see this.
+    filters:
+        tenant:                    # the name of the filter in the configuration of Doctrine
+            tenant_id: 42          # its parameters: a value, or a list of values
+        soft_delete: ~             # a filter that takes no value
     explain:
         # Sends one read-only SELECT to EXPLAIN, never ANALYZE, on a connection of its own.
         enabled: false
         connection: ~
 ```
+
+Without `filters`, a multi-tenant query has no SQL when its filter is enabled without a value, or a warning when the filter is
+not enabled. With it, the SQL is the one your application sends for that tenant, and the reply names the filters enabled this
+way. The value is written by you, never by the agent. `'%env(default::DOCTRINE_MCP_TENANT)%'` reads it from the environment of
+the console; while the variable is not set, the filter stays as your application has it.
 
 ⚠️ Give `explain.connection` a database account **without write privileges**. The package refuses anything but a single
 `SELECT` and rolls its transaction back, but the account is the barrier that does not depend on our code.
