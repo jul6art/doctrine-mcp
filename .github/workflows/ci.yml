@@ -41,6 +41,8 @@ jobs:
               uses: ramsey/composer-install@a8d0d959dab41457692a5e2041bd9b757a119e3f # 3.2.1
               with:
                   dependency-versions: ${{ matrix.dependencies }}
+                  # The lowest job stays on API Platform 4: left to itself, Composer picks 5.0 there and 4 is never tested.
+                  composer-options: ${{ matrix.dependencies == 'lowest' && '--with api-platform/symfony:^4.3.22 --with api-platform/doctrine-orm:^4.3.22' || '' }}
 
             - name: Run the test suite
               run: vendor/bin/phpunit
