@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Jul6Art\DoctrineMcp\Tests\Runner;
 
 use Jul6Art\DoctrineMcp\Bridge\Mate\DoctrineTools;
+use Jul6Art\DoctrineMcp\DoctrineMcpBundle;
 use Jul6Art\DoctrineMcp\Runner\ConsoleRunner;
 use Jul6Art\DoctrineMcp\Tests\TestProject;
 use Jul6Art\DoctrineMcp\Tool\ToolCatalog;
@@ -70,7 +71,7 @@ final class ConsoleRunnerTest extends TestCase
     public function testTheBundleIsNotEnabled(): void
     {
         $kernel = (string) file_get_contents($this->project->directory.'/src/Kernel.php');
-        $this->project->write('src/Kernel.php', str_replace('yield new \Jul6Art\DoctrineMcp\DoctrineMcpBundle();', '', $kernel));
+        $this->project->write('src/Kernel.php', str_replace('yield new \\'.DoctrineMcpBundle::class.'();', '', $kernel));
 
         self::assertSame('bundle_not_enabled', new ConsoleRunner($this->project->directory)->call('list_entities', [])->error['code'] ?? null);
     }
